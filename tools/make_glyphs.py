@@ -1,15 +1,10 @@
+"""Contours des lettres de la carte d'activité : python make_glyphs.py allo-latin-full-normal.woff2"""
 import json, os, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.basePen import BasePen
+from fontTools.varLib.instancer import instantiateVariableFont
 
-UF = os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts")
-SRC = {
-    "black": os.path.join(UF, "Montserrat-Black.ttf"),
-    "bold": os.path.join(UF, "Montserrat-Bold.ttf"),
-    "med": os.path.join(UF, "Montserrat-Medium.ttf"),
-    "mono": r"C:\Windows\Fonts\CascadiaMono.ttf",
-}
-CHARS = "".join(chr(c) for c in range(32, 127)) + "·—"
+CHARS = "".join(chr(c) for c in range(32, 127)) + "·"
 
 
 class Rec(BasePen):
@@ -33,9 +28,11 @@ class Rec(BasePen):
         self.out.append("Z")
 
 
-atlas = {"license": "Montserrat and Cascadia Mono outlines, SIL Open Font License 1.1", "fonts": {}}
-for key, path in SRC.items():
-    f = TTFont(path)
+atlas = {"license": "Allo outlines, SIL Open Font License 1.1", "fonts": {}}
+for key, weight in {"med": 500, "semi": 600, "bold": 700}.items():
+    f = TTFont(sys.argv[1])
+    axes = {a.axisTag: a.defaultValue for a in f["fvar"].axes}
+    f = instantiateVariableFont(f, {**axes, "wght": weight, **({"ROND": 70} if "ROND" in axes else {})})
     cmap, gs, hmtx = f.getBestCmap(), f.getGlyphSet(), f["hmtx"]
     glyphs = {}
     for ch in CHARS:
@@ -46,6 +43,7 @@ for key, path in SRC.items():
         gs[g].draw(pen)
         glyphs[ch] = [hmtx[g][0], pen.out]
     atlas["fonts"][key] = {"upem": f["head"].unitsPerEm, "glyphs": glyphs}
-with open(sys.argv[1], "w", encoding="utf-8") as fh:
+out = os.path.join(os.path.dirname(__file__), "glyphs.json")
+with open(out, "w", encoding="utf-8") as fh:
     json.dump(atlas, fh, separators=(",", ":"), ensure_ascii=False)
-print(os.path.getsize(sys.argv[1]) // 1024, "KB")
+print(os.path.getsize(out) // 1024, "KB")
